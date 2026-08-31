@@ -307,6 +307,7 @@ void BaseTestApp::print_commands() const {
   printf("  %-23s - Fills multiple rectangles (float coordinates)\n", command_id_to_string(CommandId::kFillMultipleRects));
   printf("  %-23s - Fills rounded rectangles\n", command_id_to_string(CommandId::kFillRound));
   printf("  %-23s - Fills triangles\n", command_id_to_string(CommandId::kFillTriangle));
+  printf("  %-23s - Fills paths containing one-row integer boxes\n", command_id_to_string(CommandId::kFillPathBox));
   printf("  %-23s - Fills a path having quadratic curves\n", command_id_to_string(CommandId::kFillPathQuad));
   printf("  %-23s - Fills a path having cubic curves\n", command_id_to_string(CommandId::kFillPathCubic));
   printf("  %-23s - Fills text runs\n", command_id_to_string(CommandId::kFillText));

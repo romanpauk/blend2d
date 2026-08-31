@@ -26,6 +26,7 @@ public:
   BLString _cpu_features_string;
 
   bool iterate_all_jit_features = false;
+  bool use_external_data = false;
   uint32_t selected_cpu_features {};
   uint32_t maximum_pixel_difference = 0xFFFFFFFFu;
 
@@ -70,6 +71,7 @@ public:
     printf("JIT options:\n");
     printf("  --max-diff=<value>      - Maximum pixel difference allowed  [default=auto]\n");
     printf("  --simd-level=<name>     - SIMD level                        [default=all]\n");
+    printf("  --external-data         - Use tightly packed external data  [default=false]\n");
     printf("\n");
 
 #if defined(BL_JIT_ARCH_X86)
@@ -108,6 +110,8 @@ public:
   }
 
   bool parse_jit_options(CmdLine cmd_line) {
+    use_external_data = cmd_line.has_arg("--external-data");
+
     const char* max_diff_value = cmd_line.value_of("--max-diff", "auto");
     if (strcmp(max_diff_value, "auto") == 0) {
       maximum_pixel_difference = 0xFFFFFFFFu;
@@ -195,8 +199,8 @@ public:
       b_create_info.cpu_features = cpu_features;
     }
 
-    if (a_tester.init(int(options.width), int(options.height), format, a_create_info) != BL_SUCCESS ||
-        b_tester.init(int(options.width), int(options.height), format, b_create_info) != BL_SUCCESS) {
+    if (a_tester.init(int(options.width), int(options.height), format, a_create_info, use_external_data) != BL_SUCCESS ||
+        b_tester.init(int(options.width), int(options.height), format, b_create_info, use_external_data) != BL_SUCCESS) {
       printf("Failed to initialize rendering contexts\n");
       return 1;
     }

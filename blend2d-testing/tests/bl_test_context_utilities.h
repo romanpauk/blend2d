@@ -26,6 +26,7 @@ enum class CommandId : uint32_t {
   kFillRound,
   kFillTriangle,
   kFillPoly10,
+  kFillPathBox,
   kFillPathQuad,
   kFillPathCubic,
   kFillText,
@@ -262,6 +263,7 @@ static const char* command_id_to_string(CommandId command) {
     case CommandId::kFillRound          : return "fill-round";
     case CommandId::kFillTriangle       : return "fill-triangle";
     case CommandId::kFillPoly10         : return "fill-poly-10";
+    case CommandId::kFillPathBox        : return "fill-path-box";
     case CommandId::kFillPathQuad       : return "fill-path-quad";
     case CommandId::kFillPathCubic      : return "fill-path-cubic";
     case CommandId::kFillText           : return "fill-text";
@@ -520,6 +522,7 @@ public:
   BLRandom _rnd_opacity_value;
   BLRandom _rnd_style_op;
   const char* _prefix {};
+  BLArray<uint8_t> _external_image_data;
   BLImage _img;
   BLContext _ctx;
   CompOp _comp_op {};
@@ -537,8 +540,25 @@ public:
       _prefix(prefix),
       _flush_sync(false) {}
 
-  BLResult init(int w, int h, BLFormat format, const BLContextCreateInfo& cci) {
-    BL_PROPAGATE(_img.create(w, h, format));
+  BLResult init(int w, int h, BLFormat format, const BLContextCreateInfo& cci, bool external_data = false) {
+    if (external_data) {
+      size_t stride = size_t(w) * (bl_format_info[format].depth / 8u);
+
+      // Align the first row and keep the stride tight so tests can exercise
+      // different row alignments without padding added by the image allocator.
+      BL_PROPAGATE(_external_image_data.resize(stride * size_t(h) + 15u, uint8_t(0)));
+
+      uint8_t* external_data_ptr;
+      BL_PROPAGATE(_external_image_data.make_mutable(&external_data_ptr));
+
+      uintptr_t data = (uintptr_t(external_data_ptr) + 15u) & ~uintptr_t(15u);
+      BL_PROPAGATE(_img.create_from_data(
+        w, h, format, reinterpret_cast<void*>(data), intptr_t(stride), BL_DATA_ACCESS_RW));
+    }
+    else {
+      BL_PROPAGATE(_img.create(w, h, format));
+    }
+
     BL_PROPAGATE(_ctx.begin(_img, cci));
 
     double oob = 30;
@@ -619,6 +639,7 @@ public:
   void reset() {
     _ctx.reset();
     _img.reset();
+    _external_image_data.reset();
   }
 
   void started([[maybe_unused]] const char* test_name) {
@@ -849,6 +870,10 @@ public:
 
       case CommandId::kFillPoly10:
         render_poly_10<Op::kFill>(n);
+        break;
+
+      case CommandId::kFillPathBox:
+        render_path_boxes(n);
         break;
 
       case CommandId::kFillPathQuad:
@@ -1119,6 +1144,35 @@ public:
           _ctx.stroke_polygon(pt, kPointCount);
         }
       }
+      record_iteration(i);
+    }
+  }
+
+  void render_path_boxes(size_t n) {
+    static constexpr int kSpanX = 1;
+    // Keep every span long enough to use the vector fill loop.
+    static constexpr int kMinimumSpanWidth = 32;
+
+    for (size_t i = 0; i < n; i++) {
+      StyleId style_id = next_style_id();
+
+      setup_common_options(_ctx);
+      setup_style_options(_ctx, style_id);
+
+      int x0 = bl_min(kSpanX, _img.width() - 1);
+      int max_span_width = _img.width() - x0;
+      int min_span_width = bl_min(kMinimumSpanWidth, max_span_width);
+      int span_width = min_span_width + int(
+        _rnd.next_uint32() % uint32_t(max_span_width - min_span_width + 1));
+      int y = int(i % size_t(_img.height()));
+
+      // The alignment CI test uses an aligned first row and a 65-byte A8
+      // stride. Keeping x0 fixed at 1 means that the address of each span is
+      // (y + 1) modulo 16, so 16 consecutive rows cover every alignment.
+      BLPath path;
+      path.add_box(double(x0), double(y), double(x0 + span_width), double(y + 1));
+
+      render_path<Op::kFill>(path, style_id);
       record_iteration(i);
     }
   }

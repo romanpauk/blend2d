@@ -147,7 +147,7 @@ void inline_fill_span_loop(
     BL_ASSERT(item_size <= 4u);
 
     uint32_t size_shift = IntOps::ctz(item_size);
-    uint32_t align_pattern = ((vec_size - 1u) * item_size) & (vec_size - 1u);
+    uint32_t align_pattern = vec_size - granularity_in_bytes;
 
     uint32_t one_step_in_items = 4u >> size_shift;
     uint32_t tail_step_in_items = 16u >> size_shift;
@@ -311,7 +311,7 @@ void inline_fill_span_loop(
         pc->j(L_TailSkip, sub_c(i, tail_step_in_items));
 
         pc->bind(L_TailIter);
-        pc->v_storeavec(mem_ptr(dst), src);
+        pc->v_storeuvec(mem_ptr(dst), src);
         pc->add(dst, dst, vec_size);
         pc->j(L_TailIter, sub_nc(i, tail_step_in_items));
 
@@ -321,7 +321,7 @@ void inline_fill_span_loop(
       else if (main_loop_size >= vec_size * 2u) {
         pc->j(L_Finalize, ucmp_lt(i, tail_step_in_items));
 
-        pc->v_storeavec(mem_ptr(dst), src);
+        pc->v_storeuvec(mem_ptr(dst), src);
         pc->add(dst, dst, vec_size);
         pc->j(L_End, sub_z(i, tail_step_in_items));
       }
